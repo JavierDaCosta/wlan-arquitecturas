@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CCNA · Arquitecturas WLAN</title>
+  <style>
+    :root { --bg:#00457C; --panel:#003666; --text:#f1f5f9; --muted:#c5d7ea; --line:#2a6aa0; --ok:#22c55e; --bad:#ef4444; --accent:#F99800; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:16px; }
+    .wrap { max-width:1100px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+    h1 { font-size:1.35rem; font-weight:750; } h1 span { color:var(--accent); }
+    .subtitle { color:var(--muted); font-size:0.9rem; margin-top:4px; }
+    .stats { display:flex; gap:10px; align-items:center; }
+    .badge, button.btn { border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:999px; padding:8px 14px; font-size:0.86rem; font-weight:600; }
+    button.btn { cursor:pointer; } button.btn.primary { background:#0369a1; border-color:#0284c7; }
+    .board { display:grid; grid-template-columns:1.3fr 1fr; gap:16px; }
+    @media (max-width:860px) { .board { grid-template-columns:1fr; } }
+    .stack, .bank { background:rgba(0,54,102,.72); border:1px solid var(--line); border-radius:16px; padding:14px; }
+    .item { display:grid; grid-template-columns:0.9fr 1.4fr; gap:10px; margin-bottom:12px; align-items:center; }
+    .term { background:#00305a; border:1px solid var(--line); border-radius:10px; padding:14px 16px; font-weight:750; font-size:1rem; min-height:62px; display:flex; align-items:center; }
+    .drop { border:2px dashed #475569; border-radius:10px; background:rgba(15,23,42,.45); min-height:62px; padding:6px; display:flex; align-items:center; justify-content:center; }
+    .drop.over { border-color:var(--accent); background:rgba(249,152,0,.16); }
+    .drop.ok-flash { border-color:var(--ok); background:rgba(34,197,94,.12); }
+    .drop.bad-flash { border-color:var(--bad); background:rgba(239,68,68,.12); }
+    .chip { user-select:none; touch-action:none; cursor:grab; background:#0f172a; border:1px solid #64748b; color:#fff; border-radius:10px; padding:10px 12px; font-weight:650; font-size:0.84rem; line-height:1.35; display:inline-flex; max-width:100%; }
+    .chip.dragging { opacity:.35; } .chip.locked { cursor:default; border-color:transparent; }
+    .bank-title { font-size:0.72rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:0 0 10px; }
+    .bank-grid { display:flex; flex-wrap:wrap; gap:8px; min-height:48px; }
+    .ghost { position:fixed; pointer-events:none; z-index:50; margin:0; }
+    .feedback { margin-top:12px; border-radius:12px; padding:12px; background:#0b1220; border:1px solid var(--line); min-height:48px; font-size:0.88rem; color:#cbd5e1; }
+    .feedback strong { color:#fff; }
+    .win { display:none; margin-top:12px; padding:12px; border-radius:12px; background:linear-gradient(135deg,rgba(16,185,129,.18),rgba(14,165,233,.12)); border:1px solid rgba(16,185,129,.4); }
+    .win.show { display:block; } .win h2 { font-size:1rem; margin-bottom:6px; }
+    .win ul { margin-left:18px; color:#d1fae5; font-size:0.84rem; line-height:1.5; }
+    .note { margin-top:8px; font-size:0.76rem; color:#64748b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>CCNA · <span>Arquitecturas WLAN</span></h1>
+        <p class="subtitle">Arrastra cada función al modo de AP correcto.</p>
+      </div>
+      <div class="stats">
+        <div class="badge" id="score">Aciertos: 0 / 4</div>
+        <button class="btn primary" id="btnReset" type="button">Reiniciar</button>
+      </div>
+    </header>
+    <div class="board">
+      <section class="stack">
+        <div class="item" data-key="local">
+          <div class="term">Local</div>
+          <div class="drop" data-expect="Cliente al WLC por CAPWAP"></div>
+        </div>
+        <div class="item" data-key="flex">
+          <div class="term">FlexConnect</div>
+          <div class="drop" data-expect="Switching local en sucursal; control al WLC"></div>
+        </div>
+        <div class="item" data-key="mon">
+          <div class="term">Monitor</div>
+          <div class="drop" data-expect="No sirve clientes; escucha espectro y rogue"></div>
+        </div>
+        <div class="item" data-key="auto">
+          <div class="term">Autónomo</div>
+          <div class="drop" data-expect="El AP se configura solo"></div>
+        </div>
+      </section>
+      <aside class="bank">
+        <div class="bank-title">Funciones</div>
+        <div class="bank-grid" id="bank"></div>
+        <div class="feedback" id="feedback">Arrastra cada descripción a su modo.</div>
+        <div class="win" id="win">
+          <h2>Completado</h2>
+          <ul>
+            <li>Local: todo el tráfico de cliente va al WLC por CAPWAP.</li>
+            <li>FlexConnect: switching local en la sucursal, control centralizado.</li>
+            <li>Monitor: solo escucha (espectro, rogues), no atiende clientes.</li>
+            <li>Autónomo: AP independiente, sin WLC.</li>
+          </ul>
+        </div>
+        <p class="note">Formación Servicios TIC / CCNA · WLAN</p>
+      </aside>
+    </div>
+  </div>
+  <script>
+    const ITEMS = [
+      { id:"i1", text:"Cliente al WLC por CAPWAP" },
+      { id:"i2", text:"Switching local en sucursal; control al WLC" },
+      { id:"i3", text:"No sirve clientes; escucha espectro y rogue" },
+      { id:"i4", text:"El AP se configura solo" }
+    ];
+    const TOTAL = 4;
+    const bank = document.getElementById("bank");
+    const scoreEl = document.getElementById("score");
+    const feedback = document.getElementById("feedback");
+    const win = document.getElementById("win");
+    const drops = [...document.querySelectorAll(".drop")];
+    let placed = new Set();
+    let drag = null;
+    let ghost = null;
+    function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+    function makeChip(item, locked){
+      const el=document.createElement("div");
+      el.className="chip"+(locked?" locked":"");
+      el.dataset.id=item.id; el.dataset.text=item.text;
+      el.textContent=item.text;
+      if(!locked) bindDrag(el);
+      return el;
+    }
+    function renderBank(){
+      bank.innerHTML="";
+      shuffle(ITEMS).forEach(function(i){ bank.appendChild(makeChip(i,false)); });
+    }
+    function updateScore(){
+      scoreEl.textContent="Aciertos: "+placed.size+" / "+TOTAL;
+      if(placed.size===TOTAL){ win.classList.add("show"); feedback.innerHTML="<strong>Perfecto.</strong> Modos de AP claros."; }
+      else win.classList.remove("show");
+    }
+    function flash(zone,type){ zone.classList.add(type); setTimeout(function(){ zone.classList.remove(type); },380); }
+    function bindDrag(el){
+      el.addEventListener("pointerdown", function(e){
+        if(el.classList.contains("locked")) return;
+        e.preventDefault();
+        const rect=el.getBoundingClientRect();
+        drag={ el:el, text:el.dataset.text, id:el.dataset.id, offsetX:e.clientX-rect.left, offsetY:e.clientY-rect.top };
+        ghost=el.cloneNode(true); ghost.classList.add("ghost");
+        ghost.style.width=rect.width+"px"; ghost.style.left=rect.left+"px"; ghost.style.top=rect.top+"px";
+        document.body.appendChild(ghost); el.classList.add("dragging"); el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener("pointermove", function(e){
+        if(!drag||drag.el!==el) return;
+        ghost.style.left=(e.clientX-drag.offsetX)+"px"; ghost.style.top=(e.clientY-drag.offsetY)+"px";
+        const target=document.elementFromPoint(e.clientX,e.clientY);
+        drops.forEach(function(d){ d.classList.remove("over"); });
+        const zone=target&&target.closest(".drop"); if(zone) zone.classList.add("over");
+      });
+      el.addEventListener("pointerup", function(e){
+        if(!drag||drag.el!==el) return;
+        const target=document.elementFromPoint(e.clientX,e.clientY);
+        const zone=target&&target.closest(".drop");
+        drops.forEach(function(d){ d.classList.remove("over"); });
+        finishDrop(zone);
+      });
+      el.addEventListener("pointercancel", function(){ if(!drag||drag.el!==el) return; cleanupDrag(); });
+    }
+    function cleanupDrag(){ if(ghost) ghost.remove(); if(drag) drag.el.classList.remove("dragging"); ghost=null; drag=null; }
+    function finishDrop(zone){
+      const current=drag; cleanupDrag(); if(!current) return;
+      if(!zone){ feedback.textContent="Suelta la ficha en un hueco."; return; }
+      if(zone.dataset.expect!==current.text){
+        flash(zone,"bad-flash");
+        feedback.innerHTML="<strong>Incorrecto.</strong> Esa función no corresponde a ese modo.";
+        return;
+      }
+      placed.add(zone.parentElement.dataset.key);
+      current.el.remove();
+      zone.innerHTML="";
+      zone.appendChild(makeChip({id:current.id,text:current.text}, true));
+      flash(zone,"ok-flash");
+      feedback.innerHTML="<strong>Correcto.</strong> "+current.text;
+      updateScore();
+    }
+    function reset(){
+      placed.clear();
+      drops.forEach(function(d){ d.innerHTML=""; });
+      renderBank();
+      feedback.textContent="Arrastra cada descripción a su modo.";
+      updateScore();
+    }
+    document.getElementById("btnReset").addEventListener("click", reset);
+    reset();
+  </script>
+</body>
+</html>
